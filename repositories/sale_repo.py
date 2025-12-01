@@ -5,14 +5,11 @@ from db.models.sale_item import SaleItem
 from db.manager import db
 
 from sqlalchemy import select
-
-class SaleRepositoryError(Exception):
-    pass
-class SaleNotFoundError(SaleRepositoryError):
-    pass
-class SaleCreationError(SaleRepositoryError):
-    pass
-
+from exceptions.sale_exceptions import (
+    SaleRepositoryError,
+    SaleNotFoundError,
+    SaleCreationError
+)
 
 class SaleRepository:
     def __init__(self):
@@ -43,6 +40,7 @@ class SaleRepository:
         return sum(item.quantity * item.product.price for item in cart.items)
     
     def _copy_cart_items_to_sale(self, session, cart, sale):
+        print()
         for item in cart.items:
             sale_item = SaleItem(
                 sale_id = sale.id,

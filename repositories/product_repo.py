@@ -4,15 +4,12 @@ from sqlalchemy.exc import IntegrityError
 
 from sqlalchemy import select
 
-class ProductRepositoryError(Exception):
-    pass
-class ProductNotFoundError(ProductRepositoryError):
-    pass
-class ProductCreationError(ProductRepositoryError):
-    pass
-class ProductValidationError(Exception):
-    pass
-
+from exceptions.product_exceptions import (
+    ProductRepositoryError,
+    ProductNotFoundError,
+    ProductCreationError,
+    ProductValidationError
+)
 class ProductRepository:
     def __init__(self):
         self.product_table = Product
@@ -27,106 +24,125 @@ class ProductRepository:
             "stock": product.stock
         }
     
-    def create_product(self, name, description, price, stock):
-        try:
-            if not isinstance(price, (int, float)):
-                raise ProductValidationError("The price should be numeric.")
-            if not isinstance(stock, int):
-                raise ProductValidationError("The stock must be a whole number.")
-            with db.get_session() as session:
-                with session.begin():
-                    # Generar SKU automáticamente
-                    last_sku = session.execute(
-                        select(Product.sku).order_by(Product.id.desc()).limit(1)
-                    ).scalar()
+def create_product(self, name, description, price, stock):
+    print(" create_product called")
 
-                    if last_sku:
-                        number = int(last_sku.split("-")[1]) + 1
-                    else:
-                        number = 1
+    try:
+        if not isinstance(price, (int, float)):
+            raise ProductValidationError("Price must be numeric.")
 
-                    new_sku = f"PROD-{number:04d}"
+        if not isinstance(stock, int):
+            raise ProductValidationError("Stock must be integer.")
 
-                    new_product = Product(sku=new_sku,name=name, description=description, price=price, stock=stock)
-                    session.add(new_product)
-                    session.flush()
-                    return self._format_product(new_product)
-        except ProductValidationError:
-            raise
-        except IntegrityError:
-            raise ProductCreationError(f"A product with SKU '{new_sku}' already exists")
-        except Exception as e:
-            raise ProductCreationError(f"The Role could not be created...{e}")
-    
-    def get_products_by_name(self, name):
         with db.get_session() as session:
-            products = session.query(Product).filter_by(name=name).all()
-            return [self._format_product(p) for p in products] if products else []
-            
-    def get_product_by_id(self, product_id):
-        try:
-            if not isinstance(product_id, int):
-                raise ValueError("Product ID must be an integer.")
-            with db.get_session() as session:
-                with session.begin():
-                    product = session.get(Product, product_id)
-                    if not product:
-                        raise ProductNotFoundError(F"Product with ID...{product_id} not found")
-                    return self._format_product(product)
-        except (ProductNotFoundError, ValueError):
-            raise
-        except Exception as e:
-            raise ProductRepositoryError("Error obtaining the product")
-        
-    def get_all_products(self):
-        try:
-            with db.get_session() as session:
-                with session.begin():
-                    stmt = select(Product)
-                    result = session.execute(stmt)
-                    products = result.scalars().all()
+            with session.begin():
+                print("  Getting last SKU...")
+                last_sku = session.execute(
+                    select(Product.sku).order_by(Product.id.desc()).limit(1)
+                ).scalar()
 
-                    if not products:
-                        raise ProductNotFoundError("No products were found")
-                    return [self._format_product(product) for product in products]
-        except ProductNotFoundError:
-            raise
-        except Exception as e:
-            raise ProductRepositoryError(f"Error retrieving products...{e}")
-        
-    def update_product_price(self, product_id, new_price):
-        try:
-            if int(new_price) <= 0:
-                raise ValueError("Price must be positive.")
-            if not isinstance(product_id, int):
-                raise ValueError("Product ID must be an integer.")
-            if not isinstance(new_price, (int, float)):
-                raise ValueError("Price must be numeric.")
-            with db.get_session() as session:
-                with session.begin():
-                    product = session.get(Product, product_id)
-                    if not product:
-                        raise ProductNotFoundError(f"Product with ID...{product_id} not found")
-                    
-                    product.price = new_price
-                    session.flush()
-                    return self._format_product(product)
-        except (ProductNotFoundError, ValueError):
-            raise
-        except Exception as e:
-            raise ProductRepositoryError(f"Error updating the product...{e}")
-        
-    def delete_product(self, product_id):
-        try:
-            if not isinstance(product_id, int):
-                raise ValueError("Product ID must be an integer.")
-            with db.get_session() as session:
-                with session.begin():
-                    product = session.get(Product, product_id)
-                    if not product:
-                        raise ProductNotFoundError(f"Product with ID...{product_id} not found")
-                    session.delete(product)
-        except (ProductNotFoundError, ValueError):
-            raise
-        except Exception as e:
-            raise ProductRepositoryError(f"Error deleting the product...{e}")
+                new_number = int(last_sku.split("-")[1]) + 1 if last_sku else 1
+                new_sku = f"PROD-{new_number:04d}"
+
+                print(f"  Creating product with SKU {new_sku}")
+
+                new_product = Product(
+                    sku=new_sku,
+                    name=name,
+                    description=description,
+                    price=price,
+                    stock=stock
+                )
+
+                session.add(new_product)
+                session.flush()
+
+                print("  Product created.")
+                return self._format_product(new_product)
+
+    except Exception as e:
+        print("  ERROR in create_product:", e)
+        raise
+
+
+def get_products_by_name(self, name):
+    print(f" get_products_by_name: {name}")
+
+    with db.get_session() as session:
+        products = session.query(Product).filter_by(name=name).all()
+        print(f"  Found {len(products)} products")
+        return [self._format_product(p) for p in products] if products else []
+
+
+def get_product_by_id(self, product_id):
+    print(f"→ get_product_by_id: {product_id}")
+
+    try:
+        with db.get_session() as session:
+            product = session.get(Product, product_id)
+            if not product:
+                print("  Product not found")
+                raise ProductNotFoundError(f"Product with ID {product_id} not found")
+
+            return self._format_product(product)
+
+    except Exception as e:
+        print("  ERROR in get_product_by_id:", e)
+        raise
+
+
+def get_all_products(self):
+    print(" get_all_products")
+
+    try:
+        with db.get_session() as session:
+            products = session.execute(select(Product)).scalars().all()
+            print(f"  Found {len(products)} products")
+
+            if not products:
+                raise ProductNotFoundError("No products found")
+
+            return [self._format_product(p) for p in products]
+
+    except Exception as e:
+        print("  ERROR in get_all_products:", e)
+        raise
+
+
+def update_product_price(self, product_id, new_price):
+    print(f"update_product_price id={product_id} price={new_price}")
+
+    try:
+        with db.get_session() as session:
+            product = session.get(Product, product_id)
+
+            if not product:
+                print("  Product not found")
+                raise ProductNotFoundError(f"Product with ID {product_id} not found")
+
+            product.price = new_price
+            session.flush()
+            print("  Price updated")
+            return self._format_product(product)
+
+    except Exception as e:
+        print("  ERROR in update_product_price:", e)
+        raise
+
+
+def delete_product(self, product_id):
+    print(f" delete_product: {product_id}")
+
+    try:
+        with db.get_session() as session:
+            product = session.get(Product, product_id)
+            if not product:
+                print("  Product not found")
+                raise ProductNotFoundError(f"Product with ID {product_id} not found")
+
+            session.delete(product)
+            print("  Product deleted")
+
+    except Exception as e:
+        print("  ERROR in delete_product:", e)
+        raise

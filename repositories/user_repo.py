@@ -4,15 +4,11 @@ from db.manager import db
 
 from sqlalchemy import select
 import bcrypt
-
-#!reubicar
-class UserRepositoryError(Exception):
-    pass
-class UserNotFoundError(UserRepositoryError):
-    pass
-class UserCreationError(UserRepositoryError):
-    pass
-
+from exceptions.user_exceptions import (
+    UserRepositoryError,
+    UserNotFoundError,
+    UserCreationError
+)
 
 
 class UserRepository:
@@ -41,22 +37,26 @@ class UserRepository:
 
     def get_all_users(self):
         try:
+            print("get all users")
             with db.get_session() as session:
                 with session.begin():
                     stmt = select(User)
                     result = session.execute(stmt)
                     users = result.scalars().all()
                     if not users:
+                        print("No users found")
                         raise UserNotFoundError("No users found")
                     return [self._format_user(user) for user in users]
 
         except UserNotFoundError:
             raise 
         except Exception as e:
+            print("exception ", e)
             raise UserRepositoryError(f"Error retrieving all users: {e}")
 
     def create_user(self, fullname, nickname, email, password, role_id):
         try:
+            print("create user")
             with db.get_session() as session:
                 with session.begin():
                     hashed_pwd = self._hash_password(password)
@@ -65,20 +65,23 @@ class UserRepository:
                     session.flush() # asegura que se actualicen campos autogenerados
                     return self._format_user(new_user)
         except Exception as e:
-            print(f"Error al insertar usuario...{e}")
+            print(f"Exception...{e}")
             raise UserCreationError(f"Error creating the user")
 
     def get_user_for_login(self, nickname, password):
         try:
+            print("get user for login")
             with db.get_session() as session:
                 with session.begin():
 
                     stmt = select(User).where(User.nickname == nickname)
                     user = session.scalars(stmt).first()
                     if not user:
+                        print("no user found")
                         raise UserNotFoundError("User not found")
                     
                     if not self._verify_password(password, user.password):
+                        print("incorrect password")
                         raise UserRepositoryError("Incorrect password")
 
                     return self._format_user(user)
@@ -91,6 +94,7 @@ class UserRepository:
 
     def get_user_by_id(self, user_id):
         try:
+            print("get user by id")
             with db.get_session() as session:
                 with session.begin():
                     user = session.get(User, user_id)
@@ -100,20 +104,21 @@ class UserRepository:
         except UserNotFoundError:
             raise
         except Exception as e:
-            #print(f"Error al obtener usuario... {e}")
+            print(f"Error al obtener usuario... {e}")
             raise UserRepositoryError(f"Error retrieving user witd ID {user_id}")
 
     def update_user(self, user_id, email, password):
         try:
+            print("update user")
             with db.get_session() as session:
                 with session.begin():
                     user = session.get(User, user_id)
 
                     if not user:
+                        print("user not found")
                         raise UserNotFoundError(f"User with ID {user_id} not found")
                     
-                    #user.fullname = fullname
-                    #user.nickname = nickname
+                    
                     user.email = email
                     user.password = self._hash_password(password)
 
@@ -126,6 +131,7 @@ class UserRepository:
             raise UserRepositoryError(f"Error updating user with ID user {user_id}")
         
     def get_user_by_nickname(self, nickname):
+        print("get user by id")
         with db.get_session() as session:
             user = session.query(User).filter_by(nickname=nickname).first()
             if user:
@@ -133,6 +139,7 @@ class UserRepository:
             return None
 
     def delete_user(self, user_id):
+        print("delete user")
         try:
             with db.get_session() as session:
                 with session.begin():

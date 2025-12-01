@@ -4,13 +4,11 @@ from db.manager import db
 from sqlalchemy.exc import IntegrityError
 
 from sqlalchemy import select
-
-class RoleRepositoryError(Exception):
-    pass
-class RoleNotFoundError(RoleRepositoryError):
-    pass
-class RoleCreationError(RoleRepositoryError):
-    pass
+from exceptions.role_exceptions import (
+    RoleRepositoryError,
+    RoleNotFoundError,
+    RoleCreationError
+)
 
 
 class RoleRepository:
@@ -93,6 +91,7 @@ class RoleRepository:
         except RoleNotFoundError:
             raise
         except Exception as e:
+            print("Exception ", e)
             raise RoleRepositoryError(f"Error updating role: {e}")
     
     def delete_role(self, role_id):

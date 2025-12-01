@@ -3,21 +3,15 @@ from db.models.product import Product
 from db.models.cart_item import CartItem
 from db.manager import db
 from sqlalchemy import select
-from repositories.product_repo import ProductNotFoundError
-
-class CartRepositoryError(Exception):
-    pass
-class CartCreationError(CartRepositoryError):
-    pass
-class CartNotFoundError(CartRepositoryError):
-    pass
-class ItemNotInCartError(CartRepositoryError):
-    pass
-class InsufficientStockError(CartRepositoryError):
-    pass
-class InvalidCartIdentifierError(CartRepositoryError):
-    pass
-
+from exceptions.product_exceptions import ProductNotFoundError
+from exceptions.cart_exceptions import (
+    CartRepositoryError,
+    CartCreationError,
+    CartNotFoundError,
+    ItemNotInCartError,
+    InsufficientStockError,
+    InvalidCartIdentifierError    
+)
 
 class CartRepository:
     def __init__(self):
@@ -159,11 +153,15 @@ class CartRepository:
         self._validate_int(user_id, "User ID")
         self._validate_int(product_id, "Product ID")
         self._validate_int(new_quantity, "New Quantity")
+
+        print(f"[UPDATE QTY] User {user_id} updating product {product_id} to qty {new_quantity}")
+
         try:
             with db.get_session() as session:
                 with session.begin():
                     cart = session.query(Cart).filter_by(user_id=user_id, is_finalized=False).first()
                     if not cart:
+                        print("[ERROR] Cart not found")
                         raise CartNotFoundError(f"No cart found for user {user_id}")
                     item = session.scalars(
                         select(CartItem).where(
@@ -172,6 +170,7 @@ class CartRepository:
                         )
                     ).first()
                     if not item:
+                        print("[ERROR] Item not found in cart")
                         raise ItemNotInCartError(
                             f"Item with product ID {product_id} not found in user {user_id}'s cart"
                         )
@@ -180,9 +179,12 @@ class CartRepository:
                     else:
                         self._validate_product_and_stock(session, product_id, new_quantity)
                         item.quantity = new_quantity
+                        print("[OK] Quantity updated")
+
                     session.flush()
                     return self._format_cart(cart)
         except (CartNotFoundError, ItemNotInCartError) as e:
             raise
         except Exception as e:
+            print(f"[EXCEPTION] {e}")
             raise CartRepositoryError(f"Error updating quantity in user {user_id}'s cart: {e}")
